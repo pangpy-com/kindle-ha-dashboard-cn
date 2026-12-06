@@ -2,6 +2,71 @@
 
 面向老款 Kindle（原设计 KT2）的 HA-IPaper 中文墨水屏界面。当前为 0.1.0 发布候选稿，不是独立 HA 应用。基于 [HA-IPaper](https://github.com/o0Zz/ha-ipaper)；保留其 MIT 许可证。新增代码拟采用 MIT，发布前由作者确认授权。
 
+## 实机运行效果
+
+以下照片均为 Kindle KT2 实际运行拍摄，非模拟效果。
+
+### 首页与智能暖气控制
+
+<table>
+<tr>
+<td align="center" width="50%">
+<img src="screenshots/home.webp" width="400">
+<br><b>智能家居首页</b>
+</td>
+<td align="center" width="50%">
+<img src="screenshots/living-workday.webp" width="400">
+<br><b>客厅暖气控制</b>
+</td>
+</tr>
+</table>
+
+### 分时控制与环境监测
+
+<table>
+<tr>
+<td align="center" width="33%">
+<img src="screenshots/living-holiday.webp" width="260">
+<br>节假日设置
+</td>
+<td align="center" width="33%">
+<img src="screenshots/water-dispenser.webp" width="260">
+<br>饮水机控制
+</td>
+<td align="center" width="33%">
+<img src="screenshots/environment.webp" width="260">
+<br>空气质量趋势
+</td>
+</tr>
+<tr>
+<td align="center">
+<img src="screenshots/dining.webp" width="260">
+<br>餐厅暖气
+</td>
+<td align="center">
+<img src="screenshots/master.webp" width="260">
+<br>主卧暖气
+</td>
+<td align="center">
+<img src="screenshots/second.webp" width="260">
+<br>次卧暖气
+</td>
+</tr>
+<tr>
+<td align="center">
+<img src="screenshots/bathroom.webp" width="260">
+<br>卫生间及洗浴模式
+</td>
+<td align="center">
+<img src="screenshots/other.webp" width="260">
+<br>其它房间温度趋势
+</td>
+<td></td>
+</tr>
+</table>
+
+> 以上为作者家庭实际运行版本。公开版本暂未包含完整离线农历数据，部分功能需要根据个人 Home Assistant 实体及自动化配置进行适配。
+
 ## 功能
 - 时钟、公历、六列天气预报（最多七天）、十个室内环境卡片。
 - 客厅、餐厅、主卧、次卧、卫生间、其它页面；饮水机、环境趋势、运行模式、分时设置。
