@@ -1,0 +1,595 @@
+{% from "components/_settings.html" import cfg %}
+
+<style>
+nav {
+  display: none !important;
+}
+
+body {
+  background: white !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+
+.kindle {
+  max-width: 580px;
+  width: 100%;
+  margin: auto;
+  padding: 6px;
+  background: white;
+  color: black;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+
+.kindle * {
+  box-sizing: border-box;
+}
+
+/* 时钟和日期 */
+
+.k-clock {
+  font-size: 52px;
+  line-height: 1.02;
+  font-weight: bold;
+}
+
+.k-date {
+  font-size: 18px;
+  padding: 2px;
+}
+
+/* 当前天气 */
+
+.k-weather {
+  border-top: 2px solid black;
+  border-bottom: 1px solid black;
+  padding: 5px 2px;
+  font-size: 20px;
+}
+
+/* 七天天气预报：六列大字体版 */
+
+.k-forecast {
+  width: 100%;
+  margin-top: 4px;
+  border: 1px solid black;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.k-forecast table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 20px;
+}
+
+.k-forecast th {
+  background: #e5e5e5;
+  color: black;
+  font-weight: bold;
+  padding: 5px 0;
+  border-bottom: 1px solid black;
+  font-size: 18px;
+  white-space: nowrap;
+}
+
+.k-forecast td {
+  padding: 6px 0;
+  border-bottom: 1px solid #999;
+  white-space: nowrap;
+  text-align: center;
+  line-height: 1.2;
+  color: black;
+}
+
+.k-forecast tr:last-child td {
+  border-bottom: none;
+}
+
+.k-forecast .fc-temp {
+  font-weight: bold;
+}
+
+.k-forecast .fc-today {
+  background: #eeeeee;
+}
+
+.k-forecast .fc-empty {
+  padding: 8px;
+  font-size: 20px;
+}
+
+/* 工作日控制 */
+
+.k-work {
+  width: 100%;
+  border: 2px solid black;
+  border-radius: 5px;
+  padding: 4px 5px;
+  margin-top: 5px;
+}
+
+.k-work-now {
+  font-size: 18px;
+  margin-bottom: 3px;
+}
+
+.k-work button {
+  width: 31%;
+  min-height: 34px;
+  margin: 0.6%;
+  background: white;
+  color: black;
+  border: 2px solid black;
+  border-radius: 5px;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+.k-work button.on {
+  background: #333;
+  color: white;
+}
+
+/* 室内环境数据 */
+
+.k-grid {
+  width: 100%;
+  margin-top: 2px;
+  border-collapse: separate;
+  border-spacing: 0 4px;
+  table-layout: fixed;
+}
+
+.k-grid td {
+  width: 50%;
+  padding: 0;
+  vertical-align: top;
+}
+
+.k-grid td:first-child {
+  padding-right: 3px;
+}
+
+.k-grid td:last-child {
+  padding-left: 3px;
+}
+
+.k-room-card {
+  display: block;
+  width: 100%;
+  padding: 3px 4px;
+  border: 2px solid black;
+  border-radius: 5px;
+  background: white;
+  color: black;
+  text-decoration: none;
+  text-align: center;
+}
+
+a.k-room-card:active {
+  background: #333;
+  color: white;
+}
+
+.k-room-name {
+  font-size: 18px;
+  font-weight: bold;
+  margin-bottom: 1px;
+  line-height: 1.1;
+}
+
+.k-room-temp {
+  font-size: 25px;
+  font-weight: bold;
+  line-height: 1.05;
+}
+
+.k-room-unit {
+  font-size: 14px;
+  font-weight: normal;
+  margin-left: 3px;
+}
+</style>
+
+{% import "components/_heat_compact.html" as h with context %}
+{% import "components/_lunar_calendar.html" as lc %}
+
+{# 获取传感器数值 #}
+
+{% macro get_val_by_id(entity_id) -%}
+  {%- set ns = namespace(val='--') -%}
+  {%- set g = entities.get('sensor') -%}
+  {%- if g and entity_id -%}
+    {%- set short_key = entity_id.split('.', 1)[1] if '.' in entity_id else entity_id -%}
+    {%- set e = g.entities.get(short_key) -%}
+    {%- if e and e.state.state not in ['unknown', 'unavailable', 'none', ''] -%}
+      {%- set ns.val = '%.1f'|format(e.state.state|float) -%}
+    {%- endif -%}
+  {%- endif -%}
+  {{- ns.val -}}
+{%- endmacro %}
+
+{# 数字格式化 #}
+
+{% macro fmt_num(value, digits=0) -%}
+  {%- if value is not none and value not in ['unknown', 'unavailable', '', '--'] -%}
+    {%- if digits == 0 -%}
+      {{- '%.0f'|format(value|float) -}}
+    {%- else -%}
+      {{- '%.1f'|format(value|float) -}}
+    {%- endif -%}
+  {%- else -%}
+    --
+  {%- endif -%}
+{%- endmacro %}
+
+{# 风向转换 #}
+
+{% macro wind_dir(bearing) -%}
+  {%- if bearing is not none and bearing not in ['unknown', 'unavailable', ''] -%}
+    {%- set dirs = ['北','东北','东','东南','南','西南','西','西北'] -%}
+    {%- set idx = (((bearing|float + 22.5) / 45)|int) % 8 -%}
+    {{- dirs[idx] -}}
+  {%- else -%}
+    --
+  {%- endif -%}
+{%- endmacro %}
+
+{# 室内环境及房间实体 #}
+
+{% set cards = [
+  {'name': 'CO2',
+   'eid': ('sensor.' ~ cfg.living_co2),
+   'unit': 'ppm',
+   'page': '客厅'},
+
+  {'name': 'PM2.5',
+   'eid': ('sensor.' ~ cfg.living_pm25),
+   'unit': 'μg/m³',
+   'page': '客厅'},
+
+  {'name': 'RH',
+   'eid': ('sensor.' ~ cfg.living_humidity),
+   'unit': '%',
+   'page': '客厅'},
+
+  {'name': '厨房',
+   'eid': ('sensor.' ~ cfg.kitchen_temperature),
+   'unit': '°C',
+   'page': '其它'},
+
+  {'name': '主卧',
+   'eid': ('sensor.' ~ cfg.master_temperature),
+   'unit': '°C',
+   'page': '主卧'},
+
+  {'name': '次卧',
+   'eid': ('sensor.' ~ cfg.second_temperature),
+   'unit': '°C',
+   'page': '次卧'},
+
+  {'name': '客厅',
+   'eid': ('sensor.' ~ cfg.living_temperature),
+   'unit': '°C',
+   'page': '客厅'},
+
+  {'name': '餐厅',
+   'eid': ('sensor.' ~ cfg.dining_temperature),
+   'unit': '°C',
+   'page': '餐厅'},
+
+  {'name': '衣帽间',
+   'eid': ('sensor.' ~ cfg.closet_temperature),
+   'unit': '°C',
+   'page': '其它'},
+
+  {'name': '卫生间',
+   'eid': ('sensor.' ~ cfg.bathroom_temperature),
+   'unit': '°C',
+   'page': '卫生间'}
+] %}
+
+{# 房间页面列表 #}
+
+{% set ns_pages = namespace(list=[]) %}
+
+{% for m in menu[1:] %}
+  {% set ns_pages.list = ns_pages.list + [m.name] %}
+{% endfor %}
+
+{# 日期及星期 #}
+
+{% set p = date.split() %}
+
+{% set weekdays = {
+  'Mon':'星期一',
+  'Tue':'星期二',
+  'Wed':'星期三',
+  'Thu':'星期四',
+  'Fri':'星期五',
+  'Sat':'星期六',
+  'Sun':'星期日'
+} %}
+
+{% set months = {
+  'Jan':1,'Feb':2,'Mar':3,
+  'Apr':4,'May':5,'Jun':6,
+  'Jul':7,'Aug':8,'Sep':9,
+  'Oct':10,'Nov':11,'Dec':12
+} %}
+
+{% set month = months.get(p[2], 0) %}
+{% set day = p[1]|int %}
+
+{# 天气状态中文转换 #}
+
+{% set conditions = {
+  'sunny':'晴',
+  'cloudy':'多云',
+  'partlycloudy':'晴间云',
+  'clear-night':'晴夜',
+  'rainy':'雨',
+  'pouring':'大雨',
+  'windy':'有风',
+  'windy-variant':'有风',
+  'fog':'雾',
+  'snowy':'雪',
+  'snowy-rainy':'雨夹雪',
+  'hail':'冰雹',
+  'lightning':'雷电',
+  'lightning-rainy':'雷雨',
+  'exceptional':'异常'
+} %}
+
+{# 当前天气实体 #}
+
+{% set wg = entities.get('weather') %}
+{% set we = wg.entities.get(cfg.home_weather) if wg else none %}
+
+{# 每日天气预报传感器 #}
+
+{% set sg = entities.get('sensor') %}
+{% set fc = sg.entities.get(cfg.forecast) if sg else none %}
+{% set daily = fc.state.attributes.get('forecast', []) if fc else [] %}
+
+{% if daily is string or daily is none %}
+  {% set daily = [] %}
+{% endif %}
+
+<div class="kindle">
+
+  <!-- 时钟和日期 -->
+
+  <div class="k-clock">
+    {{ p[3] }}
+  </div>
+
+
+{% set yr = namespace(value=0) %}
+{% for part in p %}
+  {% if 2026 <= part|int <= 2076 %}
+    {% set yr.value = part|int %}
+  {% endif %}
+{% endfor %}
+
+{% if not yr.value and fc %}
+  {% set yr.value = (fc.state.state|string)[:4]|int %}
+{% endif %}
+
+{% set lunar_text = lc.lunar(yr.value, month, day)|trim %}
+
+<div class="k-date">
+  {{ month }}月{{ day }}日
+  {{ weekdays.get(p[0], p[0]) }}
+  {% if lunar_text %}
+    · 农历{{ lunar_text }}
+  {% endif %}
+</div>
+
+
+  <!-- 本地实时天气 -->
+
+  <div class="k-weather">
+    {{ cfg.city }}
+
+    {% if we %}
+      {{ fmt_num(we.state.attributes.get('temperature'), 1) }}°C
+      ·
+      {{ conditions.get(we.state.state, we.state.state) }}
+    {% else %}
+      实时天气
+    {% endif %}
+  </div>
+
+  <!-- 七天天气预报：取消UV列 -->
+
+  <div class="k-forecast">
+    <table>
+
+      <colgroup>
+        <col style="width:13%">
+        <col style="width:16%">
+        <col style="width:20%">
+        <col style="width:13%">
+        <col style="width:13%">
+        <col style="width:25%">
+      </colgroup>
+
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>天气</th>
+          <th>气温°C</th>
+          <th>湿度</th>
+          <th>雨mm</th>
+          <th>风向/风速</th>
+        </tr>
+      </thead>
+
+      <tbody>
+
+        {% for f in daily[:7] %}
+
+          {% set dt = f.get('datetime', '')|string %}
+          {% set fc_month = dt[5:7]|int %}
+          {% set fc_day = dt[8:10]|int %}
+          {% set is_today = fc_month == month and fc_day == day %}
+
+          <tr{% if is_today %} class="fc-today"{% endif %}>
+
+            <td>
+              {{ fc_month }}/{{ fc_day }}
+            </td>
+
+            <td>
+              {{ conditions.get(
+                f.get('condition', ''),
+                f.get('condition', '--')
+              ) }}
+            </td>
+
+            <td class="fc-temp">
+              {{ fmt_num(f.get('templow')) }}~{{ fmt_num(f.get('temperature')) }}
+            </td>
+
+            <td>
+              {% if f.get('humidity') is not none %}
+                {{ fmt_num(f.get('humidity')) }}%
+              {% else %}
+                --
+              {% endif %}
+            </td>
+
+            <td>
+              {{ fmt_num(f.get('precipitation'), 1) }}
+            </td>
+
+            <td>
+              {{ wind_dir(f.get('wind_bearing')) }}
+              {{ fmt_num(f.get('wind_speed'), 1) }}
+            </td>
+
+          </tr>
+
+        {% else %}
+
+          <tr>
+            <td colspan="6" class="fc-empty">
+              暂无每日天气预报数据
+            </td>
+          </tr>
+
+        {% endfor %}
+
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 工作日和休息日控制 -->
+
+  {% set wd_key = h.workday_key()|trim %}
+  {% set bs = entities.get('binary_sensor') %}
+  {% set wd = bs.entities.get(wd_key) if bs else none %}
+  {% set sel = entities.get('input_select') %}
+  {% set ov = sel.entities.get(cfg.override) if sel else none %}
+
+  <div class="k-work">
+
+    <div class="k-work-now">
+      今天：
+      {% if wd %}
+        <b>{{ '工作日' if wd.state.state == 'on' else '休息日' }}</b>
+      {% else %}
+        工作日状态不可用
+      {% endif %}
+    </div>
+
+    {% if ov %}
+      <form method="POST">
+
+        <input type="hidden"
+               name="service"
+               value="input_select.select_option">
+
+        <input type="hidden"
+               name="entity_id"
+               value="input_select.{{ cfg.override }}">
+
+        {% for opt in ov.state.attributes.get('options', []) %}
+
+          <button type="submit"
+                  name="option"
+                  value="{{ opt }}"
+                  class="{{ 'on' if opt == ov.state.state else '' }}">
+            {{ opt }}
+          </button>
+
+        {% endfor %}
+
+      </form>
+    {% endif %}
+
+  </div>
+
+  <!-- 室内环境数据及房间入口 -->
+
+  <table class="k-grid">
+    <tbody>
+
+      {% for row in cards | batch(2) %}
+
+        <tr>
+
+          {% for item in row %}
+
+            {% set v = get_val_by_id(item.eid)|trim %}
+            {% set dest = item.page if item.page in ns_pages.list else '' %}
+
+            <td>
+
+              {% if dest %}
+
+                <a class="k-room-card"
+                   href="?page={{ dest|urlencode }}{% if item.name in ['CO2', 'PM2.5', 'RH'] %}&amp;dev=env{% endif %}">
+
+                  <div class="k-room-name">
+                    {{ item.name }}
+                  </div>
+
+                  <div class="k-room-temp">
+                    {{ v }}<span class="k-room-unit">{{ item.unit }}</span>
+                  </div>
+
+                </a>
+
+              {% else %}
+
+                <div class="k-room-card">
+
+                  <div class="k-room-name">
+                    {{ item.name }}
+                  </div>
+
+                  <div class="k-room-temp">
+                    {{ v }}<span class="k-room-unit">{{ item.unit }}</span>
+                  </div>
+
+                </div>
+
+              {% endif %}
+
+            </td>
+
+          {% endfor %}
+
+        </tr>
+
+      {% endfor %}
+
+    </tbody>
+  </table>
+
+</div>

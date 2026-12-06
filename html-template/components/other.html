@@ -1,0 +1,19 @@
+{% from "components/_settings.html" import cfg %}
+{% import "components/_heat_compact.html" as h with context %}
+
+{% set sensor_group = entities.get('sensor') %}
+{% set kitchen_e = sensor_group.entities.get(cfg.kitchen_temperature) if sensor_group else none %}
+{% set kitchen_val = ('%.1f °C'|format(kitchen_e.state.state|float)) if (kitchen_e and kitchen_e.state.state not in ['unknown', 'unavailable', 'none', '']) else 'N/A' %}
+
+{% set closet_e = sensor_group.entities.get(cfg.closet_temperature) if sensor_group else none %}
+{% set closet_val = ('%.1f °C'|format(closet_e.state.state|float)) if (closet_e and closet_e.state.state not in ['unknown', 'unavailable', 'none', '']) else 'N/A' %}
+
+{% call h.page() %}
+  <div class="hpc-status">
+    <div class="hp-today">厨房：<b>{{ kitchen_val }}</b></div>
+    <div class="hp-today">衣帽间：<b>{{ closet_val }}</b></div>
+  </div>
+
+  {{ h.graph_card(('sensor.' ~ cfg.kitchen_temperature), '厨房 24 小时温度趋势', 250) }}
+  {{ h.graph_card(('sensor.' ~ cfg.closet_temperature), '衣帽间 24 小时温度趋势', 250) }}
+{% endcall %}

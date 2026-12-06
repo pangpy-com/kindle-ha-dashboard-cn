@@ -1,0 +1,1 @@
+All 11 Jinja templates parsed; 9 page variants rendered with empty entity groups and synthetic date/menu. Calendar source (excluded) checked for month lengths 2026–2076. No live HA, Kindle, full device control or upstream compatibility test.

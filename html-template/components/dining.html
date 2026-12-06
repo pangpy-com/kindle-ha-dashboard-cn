@@ -1,0 +1,60 @@
+{% from "components/_settings.html" import cfg %}
+{% import "components/_heat_compact.html" as h with context %}
+
+{% set workday_group = entities.get('binary_sensor') %}
+{% set workday_entity = workday_group.entities.get(h.workday_key()|trim) if workday_group else none %}
+{% set default_kind = 'holiday' if workday_entity and workday_entity.state.state == 'off' else 'workday' %}
+{% set hp_kind = request.query_params.get('hp_kind', default_kind) %}
+{% if hp_kind not in ['workday', 'holiday'] %}{% set hp_kind = default_kind %}{% endif %}
+
+{% set hp_count = 3 if hp_kind == 'workday' else 2 %}
+{% set hp_segment = request.query_params.get('hp_segment', '1')|int %}
+{% if hp_segment < 1 or hp_segment > hp_count %}{% set hp_segment = 1 %}{% endif %}
+
+{% set sensor_group = entities.get('sensor') %}
+{% set actual_e = sensor_group.entities.get(cfg.dining_temperature) if sensor_group else none %}
+{% set actual_val = ('%.1f °C'|format(actual_e.state.state|float)) if (actual_e and actual_e.state.state not in ['unknown', 'unavailable', 'none', '']) else 'N/A' %}
+
+{% set target_k = h.find_by_name('sensor', '餐厅当前目标温度')|trim %}
+{% set target_e = sensor_group.entities.get(target_k) if (sensor_group and target_k) else none %}
+{% set target_val = 'N/A' %}
+{% if target_e and target_e.state.state not in ['unknown', 'unavailable', 'none', ''] %}
+  {% set tv = target_e.state.state|float(0) %}
+  {% if tv != 0 %}
+    {% set target_val = '%.1f °C'|format(tv) %}
+  {% endif %}
+{% endif %}
+
+{% set switch_group = entities.get('switch') %}
+{% set heater_e = switch_group.entities.get(cfg.dining_heater) if switch_group else none %}
+{% set heater_val = ('开启' if heater_e.state.state == 'on' else '关闭') if (heater_e and heater_e.state.state in ['on', 'off']) else 'N/A' %}
+
+{% call h.page() %}
+  <div class="hpc-status">
+    <div class="hp-today">实际：<b>{{ actual_val }}</b></div>
+    <div class="hp-today">目标：<b>{{ target_val }}</b></div>
+    <div class="hp-today">电暖器：<b>{{ heater_val }}</b></div>
+  </div>
+
+  {{ h.select_buttons(cfg.dining_mode, '运行模式控制') }}
+
+  <div class="hpc-tabs">
+    <div class="hpc-tab-cell">
+      <a class="hpc-tab{% if hp_kind == 'workday' %} hpc-active{% endif %}" href="?page=餐厅&amp;hp_kind=workday&amp;hp_segment=1">工作日</a>
+    </div>
+    <div class="hpc-tab-cell">
+      <a class="hpc-tab{% if hp_kind == 'holiday' %} hpc-active{% endif %}" href="?page=餐厅&amp;hp_kind=holiday&amp;hp_segment=1">节假日</a>
+    </div>
+  </div>
+
+  <div class="hpc-tabs hpc-segments">
+    {% for i in range(1, hp_count + 1) %}
+      <div class="hpc-tab-cell">
+        <a class="hpc-tab{% if hp_segment == i %} hpc-active{% endif %}" href="?page=餐厅&amp;hp_kind={{ hp_kind }}&amp;hp_segment={{ i }}">第{{ i }}段</a>
+      </div>
+    {% endfor %}
+  </div>
+
+  {{ h.segment('dining', hp_kind, hp_segment, true, true) }}
+  {{ h.graph_card(('sensor.' ~ cfg.dining_temperature), '餐厅 24 小时温度趋势', 180) }}
+{% endcall %}

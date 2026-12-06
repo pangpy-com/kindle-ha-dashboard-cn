@@ -1,0 +1,27 @@
+general:
+  homeassistant_url: "http://192.0.2.10:8123"
+  homeassistant_token: "REPLACE_WITH_LOCAL_TOKEN"
+  timezone: Asia/Shanghai
+  html_templates:
+    - /config/html-template
+graph:
+  days: 1
+server:
+  bind_addr: "0.0.0.0"
+  bind_port: 8081
+  debug: false
+menu:
+  - name: "首页"
+    components: ["components/kindle.html"]
+  - name: "客厅"
+    components: ["components/living.html"]
+  - name: "餐厅"
+    components: ["components/dining.html"]
+  - name: "主卧"
+    components: ["components/master.html"]
+  - name: "次卧"
+    components: ["components/second.html"]
+  - name: "卫生间"
+    components: ["components/wc.html"]
+  - name: "其它"
+    components: ["components/other.html"]

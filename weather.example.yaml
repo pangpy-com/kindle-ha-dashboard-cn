@@ -1,0 +1,20 @@
+# Merge into Home Assistant configuration.yaml, not HA-IPaper config.yaml.
+template:
+  - triggers:
+      - trigger: homeassistant
+        event: start
+      - trigger: time_pattern
+        minutes: "/30"
+    actions:
+      - action: weather.get_forecasts
+        target:
+          entity_id: weather.home_weather
+        data:
+          type: daily
+        response_variable: daily_weather
+    sensor:
+      - name: Kindle Weather Daily
+        unique_id: kindle_weather_daily
+        state: "{{ now().isoformat() }}"
+        attributes:
+          forecast: "{{ daily_weather['weather.home_weather'].forecast[:7] }}"

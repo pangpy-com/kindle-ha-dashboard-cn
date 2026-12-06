@@ -1,0 +1,286 @@
+{% from "components/_settings.html" import cfg %}
+
+<style>
+/* ============================================
+   Kindle 墨水屏全房间共用放大样式（首页不使用）
+   黑白、无阴影、现代无衬线字体
+   ============================================ */
+
+.hp-page {
+  max-width: 580px;
+  width: 100%;
+  margin: 0 auto;
+  text-align: left;
+  font-size: 17px;
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Noto Sans CJK SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+.hp-page *,
+.hp-page *:before,
+.hp-page *:after {
+  box-sizing: border-box;
+}
+
+
+/* ============================================
+   顶部导航栏
+   宽度580px，居中，保持单行
+   ============================================ */
+
+header, nav, .navbar, .topbar, .menu, .header {
+  max-width: 580px !important;
+  width: 100% !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+
+  font-family: -apple-system, BlinkMacSystemFont,
+    "PingFang SC", "Noto Sans CJK SC",
+    "Hiragino Sans GB", "Microsoft YaHei",
+    "Helvetica Neue", Arial, sans-serif !important;
+
+  box-sizing: border-box;
+  white-space: nowrap !important;
+  flex-wrap: nowrap !important;
+}
+
+
+/* ============================================
+   顶部房间导航文字
+   由24px放大至27px
+   缩小左右间距，尽量保持单行
+   ============================================ */
+
+header a, nav a, .navbar a, .topbar a,
+.menu a, .header a,
+header button, nav button,
+.navbar button, .topbar button,
+.menu button, .header button {
+  padding: 6px 2px !important;
+  margin: 0 !important;
+  font-size: 27px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+}
+
+
+/* ============================================
+   隐藏顶部导航图标，只保留文字
+   ============================================ */
+
+header svg, nav svg, .navbar svg,
+.topbar svg, .menu svg, .header svg,
+header img, nav img, .navbar img,
+.topbar img, .menu img, .header img,
+header i, nav i, .navbar i,
+.topbar i, .menu i, .header i {
+  display: none !important;
+}
+
+
+/* ============================================
+   右侧日期时间
+   由16px放大至18px
+   ============================================ */
+
+header span, nav span, .navbar span,
+.topbar span, .menu span, .header span,
+header div:last-child,
+nav div:last-child,
+.navbar div:last-child,
+.topbar div:last-child {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  padding-left: 3px !important;
+  padding-right: 3px !important;
+}
+
+
+/* ============================================
+   实时状态
+   实际温度、目标温度、电暖器状态
+   ============================================ */
+
+.hp-today,
+.hpc-status,
+.hpc-status .hp-today {
+  margin: 4px 0;
+  font-size: 18px;
+  line-height: 1.4;
+}
+
+.hpc-status .hp-today {
+  display: inline-block;
+  margin-right: 10px;
+}
+
+
+/* ============================================
+   标题与控制卡片
+   ============================================ */
+
+.hp-h {
+  margin: 10px 0 5px;
+  font-size: 18px;
+}
+
+.hp-card {
+  width: 100%;
+  background: #fff;
+  border: 1px solid #000;
+  border-radius: 3px;
+  padding: 6px 8px;
+  margin: 5px 0;
+}
+
+.hp-title {
+  font-weight: bold;
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+
+
+/* ============================================
+   时间与温度控制表格
+   ============================================ */
+
+.hp-tbl {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hp-tbl td {
+  padding: 2px 1px;
+  vertical-align: middle;
+}
+
+.hp-lbl {
+  width: 3.3em;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+
+/* ============================================
+   通用控制按钮
+   ============================================ */
+
+.hp-btn {
+  border: 1px solid #000;
+  background: #fff;
+  color: #000;
+  font-size: 14px;
+  padding: 6px 4px;
+  margin: 1px;
+  min-width: 2em;
+  border-radius: 3px;
+  font-family: inherit;
+}
+
+
+/* 时间精细调节按钮 */
+
+.hp-sm {
+  padding: 7px 2px;
+  font-size: 13px;
+}
+
+
+/* 已选择状态：黑底白字 */
+
+.hp-on {
+  background: #000;
+  color: #fff;
+  font-weight: bold;
+}
+
+
+/* 温度、时间数值显示 */
+
+.hp-val {
+  display: inline-block;
+  min-width: 3.4em;
+  text-align: center;
+  font-size: 17px;
+  font-weight: bold;
+}
+
+
+/* ============================================
+   隐藏实体编号及多余首页入口
+   ============================================ */
+
+.hp-id {
+  display: none !important;
+}
+
+.hp-warn {
+  color: #000;
+  font-style: italic;
+  text-decoration: underline;
+}
+
+.hp-home {
+  display: none !important;
+}
+
+
+/* ============================================
+   工作日 / 节假日标签页
+   ============================================ */
+
+.hpc-tabs {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+  margin: 5px 0;
+  border-collapse: collapse;
+}
+
+.hpc-tab-cell {
+  display: table-cell;
+  padding: 0 3px;
+}
+
+.hpc-tab-cell:first-child {
+  padding-left: 0;
+}
+
+.hpc-tab-cell:last-child {
+  padding-right: 0;
+}
+
+.hpc-tab {
+  display: block;
+  width: 100%;
+  padding: 6px 2px;
+  border: 1px solid #000;
+  border-radius: 3px;
+  font-size: 17px;
+  line-height: 21px;
+  text-align: center;
+  text-decoration: none;
+  color: #000;
+  background: #fff;
+}
+
+.hpc-tabs > a.hpc-tab {
+  display: table-cell;
+  width: auto;
+}
+
+.hpc-active {
+  background: #111;
+  color: #fff;
+  font-weight: bold;
+}
+
+.hpc-segments {
+  margin-top: 5px;
+}
+
+</style>

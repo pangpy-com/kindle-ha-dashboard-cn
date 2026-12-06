@@ -1,0 +1,126 @@
+{% from "components/_settings.html" import cfg %}
+{% import "components/_heat_compact.html" as h with context %}
+
+{% set dev = request.query_params.get('dev', 'living') %}
+{% if dev not in ['living', 'water', 'env'] %}{% set dev = 'living' %}{% endif %}
+
+{% set workday_group = entities.get('binary_sensor') %}
+{% set workday_entity = workday_group.entities.get(h.workday_key()|trim) if workday_group else none %}
+{% set default_kind = 'holiday' if workday_entity and workday_entity.state.state == 'off' else 'workday' %}
+{% set hp_kind = request.query_params.get('hp_kind', default_kind) %}
+{% if hp_kind not in ['workday', 'holiday'] %}{% set hp_kind = default_kind %}{% endif %}
+
+{# 客厅暖气：工作日3段、节假日2段；饮水机：工作日2段、节假日1段 #}
+{% if dev == 'living' %}
+  {% set hp_count = 3 if hp_kind == 'workday' else 2 %}
+{% else %}
+  {% set hp_count = 2 if hp_kind == 'workday' else 1 %}
+{% endif %}
+
+{% set hp_segment = request.query_params.get('hp_segment', '1')|int %}
+{% if hp_segment < 1 or hp_segment > hp_count %}{% set hp_segment = 1 %}{% endif %}
+
+{% set sensor_group = entities.get('sensor') %}
+{% set switch_group = entities.get('switch') %}
+
+{% if dev == 'living' %}
+  {% set actual_e = sensor_group.entities.get(cfg.living_temperature) if sensor_group else none %}
+  {% set actual_val = ('%.1f °C'|format(actual_e.state.state|float)) if (actual_e and actual_e.state.state not in ['unknown', 'unavailable', 'none', '']) else 'N/A' %}
+
+  {% set target_k = h.find_by_name('sensor', '客厅当前目标温度')|trim %}
+  {% set target_e = sensor_group.entities.get(target_k) if (sensor_group and target_k) else none %}
+  {% set target_val = 'N/A' %}
+  {% if target_e and target_e.state.state not in ['unknown', 'unavailable', 'none', ''] %}
+    {% set tv = target_e.state.state|float(0) %}
+    {% if tv != 0 %}
+      {% set target_val = '%.1f °C'|format(tv) %}
+    {% endif %}
+  {% endif %}
+
+  {% set heater_e = switch_group.entities.get(cfg.living_heater) if switch_group else none %}
+  {% set heater_val = ('开启' if heater_e.state.state == 'on' else '关闭') if heater_e and heater_e.state.state in ['on','off'] else 'N/A' %}
+{% elif dev == 'water' %}
+  {% set water_e = switch_group.entities.get(cfg.water_dispenser) if switch_group else none %}
+  {% set water_val = ('开启' if water_e.state.state == 'on' else '关闭') if water_e and water_e.state.state in ['on','off'] else 'N/A' %}
+{% endif %}
+
+{% macro env_val(short_id, unit) -%}
+  {%- set e = sensor_group.entities.get(short_id) if sensor_group else none -%}
+  {{- ('%.1f '|format(e.state.state|float) ~ unit) if (e and e.state.state not in ['unknown', 'unavailable', 'none', '']) else 'N/A' -}}
+{%- endmacro %}
+
+{% call h.page() %}
+  {# 顶部三项切换：客厅暖气 / 饮水机 / 环境曲线 #}
+  <div class="hpc-tabs">
+    <div class="hpc-tab-cell">
+      <a class="hpc-tab{% if dev == 'living' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=living&amp;hp_kind={{ hp_kind }}&amp;hp_segment=1">客厅暖气</a>
+    </div>
+    <div class="hpc-tab-cell">
+      <a class="hpc-tab{% if dev == 'water' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=water&amp;hp_kind={{ hp_kind }}&amp;hp_segment=1">饮水机</a>
+    </div>
+    <div class="hpc-tab-cell">
+      <a class="hpc-tab{% if dev == 'env' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=env">环境曲线</a>
+    </div>
+  </div>
+
+  {% if dev == 'living' %}
+    <div class="hpc-status">
+      <div class="hp-today">实际：<b>{{ actual_val }}</b></div>
+      <div class="hp-today">目标：<b>{{ target_val }}</b></div>
+      <div class="hp-today">电暖器：<b>{{ heater_val }}</b></div>
+    </div>
+
+    {{ h.select_buttons(cfg.living_mode, '运行模式控制') }}
+
+    <div class="hpc-tabs">
+      <div class="hpc-tab-cell">
+        <a class="hpc-tab{% if hp_kind == 'workday' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=living&amp;hp_kind=workday&amp;hp_segment=1">工作日</a>
+      </div>
+      <div class="hpc-tab-cell">
+        <a class="hpc-tab{% if hp_kind == 'holiday' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=living&amp;hp_kind=holiday&amp;hp_segment=1">节假日</a>
+      </div>
+    </div>
+
+    <div class="hpc-tabs hpc-segments">
+      {% for i in range(1, hp_count + 1) %}
+        <div class="hpc-tab-cell">
+          <a class="hpc-tab{% if hp_segment == i %} hpc-active{% endif %}" href="?page=客厅&amp;dev=living&amp;hp_kind={{ hp_kind }}&amp;hp_segment={{ i }}">第{{ i }}段</a>
+        </div>
+      {% endfor %}
+    </div>
+
+    {{ h.segment('living', hp_kind, hp_segment, true, true) }}
+    {{ h.graph_card(('sensor.' ~ cfg.living_temperature), '客厅 24 小时温度趋势', 180) }}
+
+  {% elif dev == 'water' %}
+    <div class="hpc-status">
+      <div class="hp-today">饮水机：<b>{{ water_val }}</b></div>
+    </div>
+
+    {{ h.select_buttons(cfg.water_mode, '运行模式控制') }}
+
+    <div class="hpc-tabs">
+      <div class="hpc-tab-cell">
+        <a class="hpc-tab{% if hp_kind == 'workday' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=water&amp;hp_kind=workday&amp;hp_segment=1">工作日</a>
+      </div>
+      <div class="hpc-tab-cell">
+        <a class="hpc-tab{% if hp_kind == 'holiday' %} hpc-active{% endif %}" href="?page=客厅&amp;dev=water&amp;hp_kind=holiday&amp;hp_segment=1">节假日</a>
+      </div>
+    </div>
+
+    <div class="hpc-tabs hpc-segments">
+      {% for i in range(1, hp_count + 1) %}
+        <div class="hpc-tab-cell">
+          <a class="hpc-tab{% if hp_segment == i %} hpc-active{% endif %}" href="?page=客厅&amp;dev=water&amp;hp_kind={{ hp_kind }}&amp;hp_segment={{ i }}">第{{ i }}段</a>
+        </div>
+      {% endfor %}
+    </div>
+
+    {{ h.segment('water', hp_kind, hp_segment, false, false) }}
+
+  {% else %}
+    {{ h.graph_card(('sensor.' ~ cfg.living_co2),      'CO2 24 小时趋势：' ~ env_val(cfg.living_co2, 'ppm'), 170) }}
+    {{ h.graph_card(('sensor.' ~ cfg.living_pm25),    'PM2.5 24 小时趋势：' ~ env_val(cfg.living_pm25, 'μg/m³'), 170) }}
+    {{ h.graph_card(('sensor.' ~ cfg.living_humidity), '湿度 RH 24 小时趋势：' ~ env_val(cfg.living_humidity, '%'), 170) }}
+  {% endif %}
+{% endcall %}

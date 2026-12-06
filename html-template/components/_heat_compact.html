@@ -1,0 +1,197 @@
+{% from "components/_settings.html" import cfg %}
+{# 暖气页面共用宏。页面里用：{% import "components/_heat_compact.html" as h with context %} #}
+
+{# 按显示名称找实体，返回不带域名的key；找不到返回空 #}
+{% macro find_by_name(domain, name) -%}
+{%- set ns = namespace(k='') -%}
+{%- set g = entities.get(domain) -%}
+{%- if g -%}{%- for key, e in g.entities.items() -%}
+{%- if not ns.k and e.state.attributes.get('friendly_name') == name -%}{%- set ns.k = key -%}{%- endif -%}
+{%- endfor -%}{%- endif -%}
+{{- ns.k -}}
+{%- endmacro %}
+
+{# 找房间的「运行模式」下拉：名称含房间名、选项里有「自动」 #}
+{% macro find_mode_select(room) -%}
+{%- set ns = namespace(k='') -%}
+{%- set g = entities.get('input_select') -%}
+{%- if g -%}{%- for key, e in g.entities.items() -%}
+{%- set fn = e.state.attributes.get('friendly_name') or '' -%}
+{%- if not ns.k and key != cfg.override and room in fn and '自动' in (e.state.attributes.get('options') or []) -%}{%- set ns.k = key -%}{%- endif -%}
+{%- endfor -%}{%- endif -%}
+{{- ns.k -}}
+{%- endmacro %}
+
+{# 今天按工作日还是节假日 #}
+{% macro workday_key() -%}
+{{- cfg.workday -}}
+{%- endmacro %}
+
+{% macro workday_line() -%}
+{%- set k = workday_key()|trim -%}
+{%- set g = entities.get('binary_sensor') -%}
+{%- set e = g.entities.get(k) if g else none -%}
+<div class="hp-today">今天：{% if not e %}<span class="hp-warn">未找到binary_sensor.{{ k }}</span>{% elif e.state.state == 'on' %}<b>工作日</b>{% else %}<b>休息日</b>{% endif %}</div>
+{%- endmacro %}
+
+{# 下拉选择：每个选项一个按钮，当前项反色 #}
+{% macro select_buttons(key, title) -%}
+{%- set g = entities.get('input_select') -%}
+{%- set e = g.entities.get(key) if (g and key) else none -%}
+<div class="hp-card">
+  <div class="hp-title">{{ title }}</div>
+  {% if e %}
+  <form method="POST">
+    <input type="hidden" name="service" value="input_select.select_option">
+    <input type="hidden" name="entity_id" value="input_select.{{ key }}">
+    {% for opt in e.state.attributes.get('options', []) %}<button type="submit" name="option" value="{{ opt }}" class="hp-btn{% if opt == e.state.state %} hp-on{% endif %}">{{ opt }}</button>{% endfor %}
+  </form>
+  <div class="hp-id">input_select.{{ key }}</div>
+  {% else %}
+  <div class="hp-warn">未找到实体{% if key %}：input_select.{{ key }}{% endif %}</div>
+  {% endif %}
+</div>
+{%- endmacro %}
+
+{# 一行：开关 #}
+{% macro toggle_row(key, label) -%}
+{%- set g = entities.get('input_boolean') -%}
+{%- set e = g.entities.get(key) if g else none -%}
+<tr><td class="hp-lbl">{{ label }}</td><td>
+{% if e %}<form method="POST"><input type="hidden" name="service" value="input_boolean.toggle"><input type="hidden" name="entity_id" value="input_boolean.{{ key }}"><button type="submit" class="hp-btn{% if e.state.state == 'on' %} hp-on{% endif %}">{{ '已开启' if e.state.state == 'on' else '已关闭' }}</button></form>
+{% else %}<span class="hp-warn">未找到input_boolean.{{ key }}</span>{% endif %}
+</td></tr>
+{%- endmacro %}
+
+{# 时间 ±1分钟、±15分钟、±1小时 #}
+{% macro time_row(key, label) -%}
+{%- set g = entities.get('input_datetime') -%}
+{%- set e = g.entities.get(key) if g else none -%}
+<tr><td class="hp-lbl">{{ label }}</td><td>
+{% if e and e.state.state and e.state.state.count(':') >= 1 %}
+{%- set p = e.state.state.split(':') -%}
+{%- set m = (p[0]|int) * 60 + (p[1]|int) -%}
+<form method="POST"><input type="hidden" name="service" value="input_datetime.set_datetime"><input type="hidden" name="entity_id" value="input_datetime.{{ key }}">
+{%- for d, t in [(-60, '−1时'), (-15, '−15分'), (-1, '−1分')] %}{% set n = (m + d) % 1440 %}<button type="submit" name="time" value="{{ '%02d:%02d:00'|format(n // 60, n % 60) }}" class="hp-btn hp-sm">{{ t }}</button>{% endfor -%}
+<span class="hp-val">{{ '%d:%02d'|format(m // 60, m % 60) }}</span>
+{%- for d, t in [(1, '+1分'), (15, '+15分'), (60, '+1时')] %}{% set n = (m + d) % 1440 %}<button type="submit" name="time" value="{{ '%02d:%02d:00'|format(n // 60, n % 60) }}" class="hp-btn hp-sm">{{ t }}</button>{% endfor -%}
+</form>
+{% else %}<span class="hp-warn">未找到input_datetime.{{ key }}</span>{% endif %}
+</td></tr>
+{%- endmacro %}
+
+{# 目标温度 ±0.1°C，不超出 input_number 的上下限 #}
+{% macro number_row(key, label, unit='°C') -%}
+{%- set g = entities.get('input_number') -%}
+{%- set e = g.entities.get(key) if g else none -%}
+<tr><td class="hp-lbl">{{ label }}</td><td>
+{% if e and e.state.state not in ['unknown', 'unavailable'] %}
+{%- set a = e.state.attributes -%}
+{%- set v = e.state.state|float(0) -%}
+{%- set step = 0.1 -%}
+{%- set lo = a.get('min', 0)|float(0) -%}
+{%- set hi = a.get('max', 100)|float(100) -%}
+<form method="POST"><input type="hidden" name="service" value="input_number.set_value"><input type="hidden" name="entity_id" value="input_number.{{ key }}">
+<button type="submit" name="value" value="{{ '%.1f'|format([v - step, lo]|max) }}" class="hp-btn">−</button>
+<span class="hp-val">{{ '%.1f'|format(v) }} {{ unit }}</span>
+<button type="submit" name="value" value="{{ '%.1f'|format([v + step, hi]|min) }}" class="hp-btn">+</button>
+</form>
+{% else %}<span class="hp-warn">未找到input_number.{{ key }}</span>{% endif %}
+</td></tr>
+{%- endmacro %}
+
+{# 一个时段：使能 / 开始 / 结束 / 目标温度 #}
+{% macro segment(area, kind, i, has_enable, has_temp) -%}
+{%- set p = area ~ '_' ~ kind ~ '_p' ~ i -%}
+<div class="hp-card">
+  <div class="hp-title">{{ i }}段</div>
+  <table class="hp-tbl">
+    {% if has_enable %}{{ toggle_row(p ~ '_enable', '使能') }}{% endif %}
+    {{ time_row(p ~ '_start', '开始') }}
+    {{ time_row(p ~ '_end', '结束') }}
+    {% if has_temp %}{{ number_row(p ~ '_temp', '目标温度') }}{% endif %}
+  </table>
+</div>
+{%- endmacro %}
+
+{# 只读的一行状态（模板传感器） #}
+{% macro sensor_line(name, label, unit='') -%}
+{%- set k = find_by_name('sensor', name)|trim -%}
+{%- set g = entities.get('sensor') -%}
+{%- set e = g.entities.get(k) if (g and k) else none -%}
+{% if e %}<div class="hp-today">{{ label }}：<b>{% if unit and e.state.state|float(0) == 0 %}不在时段内{% else %}{{ e.state.state }}{{ (' ' ~ unit) if unit else '' }}{% endif %}</b></div>{% endif %}
+{%- endmacro %}
+
+{# 返回首页（config.yaml里menu的第一项） #}
+{% macro home_link() -%}
+<a class="hp-home" href="?page={{ menu[0].name|urlencode }}">‹ 返回首页</a>
+{%- endmacro %}
+
+{# 24小时趋势曲线大图卡片（自动在标题后附加实体当前数值与单位，同时自适应横向对齐） #}
+{% macro graph_card(entity_id, title, height=195, scale=0) -%}
+{%- set domain = entity_id.split('.', 1)[0] if '.' in entity_id else 'sensor' -%}
+{%- set short_id = entity_id.split('.', 1)[1] if '.' in entity_id else entity_id -%}
+{%- set g = entities.get(domain) -%}
+{%- set e = g.entities.get(short_id) if g else none -%}
+{%- set ns = namespace(full_title=title) -%}
+{%- if '：' not in title and ':' not in title and e and e.state.state not in ['unknown', 'unavailable', 'none', ''] -%}
+  {%- set unit = e.state.attributes.get('unit_of_measurement', '') -%}
+  {%- set ns.full_title = title ~ '：' ~ ('%.1f'|format(e.state.state|float)) ~ ((' ' ~ unit) if unit else '') -%}
+{%- endif -%}
+{%- set sx = scale if scale > 0 else ('%.3f'|format(212.0 / height)) -%}
+<div class="hp-card" style="padding: 6px 6px 4px 6px;">
+  <div class="hp-title" style="margin-bottom: 2px;">{{ ns.full_title }}</div>
+  <div style="width: 100%; height: {{ height }}px; overflow: hidden;">
+    <img src="/graph.svg?sensor={{ short_id }}" alt="{{ ns.full_title }}" style="width: 100%; height: {{ height }}px; display: block; transform: scaleX({{ sx }}); transform-origin: center center;">
+  </div>
+</div>
+{%- endmacro %}
+
+{# 一个设备区块：标题、状态、运行模式、（可选的额外温度卡片）、工作日/节假日时段。一页里可以放多个 #}
+{% macro room_section(area, room, n_work, n_holi, has_enable=true, has_temp=true, mode_key='', extra_key='', extra_title='', extra_label='') -%}
+<h2 class="hp-h">{{ room }}</h2>
+{% if has_temp %}{{ sensor_line(room ~ '当前目标温度', '当前目标温度', '°C') }}{% endif %}
+{{ sensor_line(room ~ '电暖器状态', '电暖器') }}
+{{ select_buttons(mode_key or (find_mode_select(room)|trim), '运行模式控制') }}
+{% if extra_key %}
+<div class="hp-card">
+  <div class="hp-title">{{ extra_title }}</div>
+  <table class="hp-tbl">{{ number_row(extra_key, extra_label) }}</table>
+</div>
+{% endif %}
+<h3 class="hp-h">工作日设置</h3>
+{% for i in range(1, n_work + 1) %}{{ segment(area, 'workday', i, has_enable, has_temp) }}{% endfor %}
+<h3 class="hp-h">节假日设置</h3>
+{% for i in range(1, n_holi + 1) %}{{ segment(area, 'holiday', i, has_enable, has_temp) }}{% endfor %}
+{%- endmacro %}
+
+{# 页面外框：样式、今天按哪套时段。统一收窄所有房间页的第一行导航栏并隐藏时钟日期 #}
+{% macro page() -%}
+{% include "components/_heat_style.html" %}
+<style>
+nav {
+  max-width: 580px !important;
+  width: 100% !important;
+  margin: 0 auto !important;
+  padding: 6px 8px !important;
+  box-sizing: border-box !important;
+  text-align: center !important;
+}
+
+nav a {
+  font-size: 22px !important;
+  padding: 4px 7px !important;
+  margin: 0 2px !important;
+  display: inline-block !important;
+}
+
+/* 隐藏第一行导航栏右侧的时钟日期方块 */
+nav > *:not(a) {
+  display: none !important;
+}
+</style>
+<div class="hp-page">
+  {{ workday_line() }}
+  {{ caller() }}
+</div>
+{%- endmacro %}
