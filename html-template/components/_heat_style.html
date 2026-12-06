@@ -283,4 +283,49 @@ nav div:last-child,
   margin-top: 5px;
 }
 
+/* 全房间运行模式：全宽等分、大字体、加粗边框 */
+.hp-mode-card {
+  width: 100%;
+  border: 2px solid #000;
+  border-radius: 3px;
+  padding: 5px 7px;
+  margin: 5px 0;
+}
+.hp-mode-title {
+  font-size: 21px;
+  font-weight: 800;
+  line-height: 1.2;
+  margin-bottom: 5px;
+}
+.hp-mode-form { width: 100%; margin: 0; padding: 0; }
+.hp-mode-table {
+  display: table;
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.hp-mode-cell { display: table-cell; padding: 0 2px; vertical-align: middle; }
+.hp-mode-cell:first-child { padding-left: 0; }
+.hp-mode-cell:last-child { padding-right: 0; }
+.hp-mode-btn {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 40px;
+  margin: 0;
+  padding: 5px 0;
+  border: 2px solid #000;
+  border-radius: 3px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+  white-space: nowrap;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+}
+.hp-mode-btn.hp-on { background: #000; color: #fff; font-weight: 800; }
+
 </style>

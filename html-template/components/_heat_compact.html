@@ -38,13 +38,15 @@
 {% macro select_buttons(key, title) -%}
 {%- set g = entities.get('input_select') -%}
 {%- set e = g.entities.get(key) if (g and key) else none -%}
-<div class="hp-card">
-  <div class="hp-title">{{ title }}</div>
+<div class="hp-card hp-mode-card">
+  <div class="hp-title hp-mode-title">{{ title }}</div>
   {% if e %}
-  <form method="POST">
+  <form method="POST" class="hp-mode-form">
     <input type="hidden" name="service" value="input_select.select_option">
     <input type="hidden" name="entity_id" value="input_select.{{ key }}">
-    {% for opt in e.state.attributes.get('options', []) %}<button type="submit" name="option" value="{{ opt }}" class="hp-btn{% if opt == e.state.state %} hp-on{% endif %}">{{ opt }}</button>{% endfor %}
+    <div class="hp-mode-table">
+    {% for opt in e.state.attributes.get('options', []) %}<div class="hp-mode-cell"><button type="submit" name="option" value="{{ opt }}" class="hp-btn hp-mode-btn{% if opt == e.state.state %} hp-on{% endif %}">{{ opt }}</button></div>{% endfor %}
+    </div>
   </form>
   <div class="hp-id">input_select.{{ key }}</div>
   {% else %}
