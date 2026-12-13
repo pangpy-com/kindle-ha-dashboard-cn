@@ -1,4 +1,3 @@
-{% from "components/_settings.html" import cfg %}
 
 <style>
 nav {
@@ -37,6 +36,9 @@ body {
 .k-date {
   font-size: 18px;
   padding: 2px;
+  white-space: nowrap;
+  line-height: 1.2;
+  overflow: hidden;
 }
 
 /* 当前天气 */
@@ -242,52 +244,52 @@ a.k-room-card:active {
 
 {% set cards = [
   {'name': 'CO2',
-   'eid': ('sensor.' ~ cfg.living_co2),
+   'eid': 'sensor.daikin_co2_sensor',
    'unit': 'ppm',
    'page': '客厅'},
 
   {'name': 'PM2.5',
-   'eid': ('sensor.' ~ cfg.living_pm25),
+   'eid': 'sensor.daikin_pm2_5_sensor',
    'unit': 'μg/m³',
    'page': '客厅'},
 
   {'name': 'RH',
-   'eid': ('sensor.' ~ cfg.living_humidity),
+   'eid': 'sensor.daikin_humidity_sensor',
    'unit': '%',
    'page': '客厅'},
 
   {'name': '厨房',
-   'eid': ('sensor.' ~ cfg.kitchen_temperature),
+   'eid': 'sensor.miaomiaoce_t9_28c1_temperature',
    'unit': '°C',
    'page': '其它'},
 
   {'name': '主卧',
-   'eid': ('sensor.' ~ cfg.master_temperature),
+   'eid': 'sensor.miaomiaoce_t6_fcad_temperature',
    'unit': '°C',
    'page': '主卧'},
 
   {'name': '次卧',
-   'eid': ('sensor.' ~ cfg.second_temperature),
+   'eid': 'sensor.miaomiaoce_t6_fd6b_temperature',
    'unit': '°C',
    'page': '次卧'},
 
   {'name': '客厅',
-   'eid': ('sensor.' ~ cfg.living_temperature),
+   'eid': 'sensor.miaomiaoce_t6_f8fb_temperature',
    'unit': '°C',
    'page': '客厅'},
 
   {'name': '餐厅',
-   'eid': ('sensor.' ~ cfg.dining_temperature),
+   'eid': 'sensor.miaomiaoce_t6_e47f_temperature',
    'unit': '°C',
    'page': '餐厅'},
 
   {'name': '衣帽间',
-   'eid': ('sensor.' ~ cfg.closet_temperature),
+   'eid': 'sensor.miaomiaoce_t6_9c08_temperature',
    'unit': '°C',
    'page': '其它'},
 
   {'name': '卫生间',
-   'eid': ('sensor.' ~ cfg.bathroom_temperature),
+   'eid': 'sensor.miaomiaoce_t6_f896_temperature',
    'unit': '°C',
    'page': '卫生间'}
 ] %}
@@ -347,12 +349,12 @@ a.k-room-card:active {
 {# 当前天气实体 #}
 
 {% set wg = entities.get('weather') %}
-{% set we = wg.entities.get(cfg.home_weather) if wg else none %}
+{% set we = wg.entities.get('forecast_huang_pu_hua_yuan') if wg else none %}
 
 {# 每日天气预报传感器 #}
 
 {% set sg = entities.get('sensor') %}
-{% set fc = sg.entities.get(cfg.forecast) if sg else none %}
+{% set fc = sg.entities.get('kindle_weather_daily') if sg else none %}
 {% set daily = fc.state.attributes.get('forecast', []) if fc else [] %}
 
 {% if daily is string or daily is none %}
@@ -363,9 +365,40 @@ a.k-room-card:active {
 
   <!-- 时钟和日期 -->
 
-  <div class="k-clock">
-    {{ p[3] }}
-  </div>
+<div class="k-clock" id="live-clock">{{ p[3] }}</div>
+
+<script type="text/javascript">
+(function () {
+
+  var correction = 0;
+
+  function pad(n) {
+    return n < 10 ? '0' + n : String(n);
+  }
+
+  function updateClock() {
+    var now = new Date();
+
+    var china = new Date(
+      now.getTime() + 8 * 3600000 + correction
+    );
+
+    var time =
+      pad(china.getUTCHours()) + ':' +
+      pad(china.getUTCMinutes());
+
+    var clock = document.getElementById('live-clock');
+
+    if (clock && clock.innerHTML !== time) {
+      clock.innerHTML = time;
+    }
+  }
+
+  updateClock();
+  setInterval(updateClock, 1000);
+
+})();
+</script>
 
 
 {% set yr = namespace(value=0) %}
@@ -379,21 +412,31 @@ a.k-room-card:active {
   {% set yr.value = (fc.state.state|string)[:4]|int %}
 {% endif %}
 
-{% set lunar_text = lc.lunar(yr.value, month, day)|trim %}
+{% set lunar_text = lc.details(yr.value, month, day)|trim %}
+{% set date_text = month ~ '月' ~ day ~ '日 ' ~ weekdays.get(p[0], p[0])|replace('星期', '周') ~ ('·农历' ~ lunar_text if lunar_text else '') %}
+<div class="k-date" id="calendar-line" style="font-size:{{ [18, (550 / (date_text|length))|int]|min }}px;">{{ date_text }}</div>
+<script type="text/javascript">
+(function () {
+  var el = document.getElementById('calendar-line');
+  function fit() {
+    if (!el || !el.clientWidth) return;
+    var size = 18;
+    el.style.fontSize = size + 'px';
+    while (el.scrollWidth > el.clientWidth && size > 10) {
+      size--;
+      el.style.fontSize = size + 'px';
+    }
+  }
+  fit();
+  if (window.addEventListener) window.addEventListener('resize', fit, false);
+})();
+</script>
 
-<div class="k-date">
-  {{ month }}月{{ day }}日
-  {{ weekdays.get(p[0], p[0]) }}
-  {% if lunar_text %}
-    · 农历{{ lunar_text }}
-  {% endif %}
-</div>
 
-
-  <!-- 本地实时天气 -->
+  <!-- 上海实时天气 -->
 
   <div class="k-weather">
-    {{ cfg.city }}
+    上海
 
     {% if we %}
       {{ fmt_num(we.state.attributes.get('temperature'), 1) }}°C
@@ -494,7 +537,7 @@ a.k-room-card:active {
   {% set bs = entities.get('binary_sensor') %}
   {% set wd = bs.entities.get(wd_key) if bs else none %}
   {% set sel = entities.get('input_select') %}
-  {% set ov = sel.entities.get(cfg.override) if sel else none %}
+  {% set ov = sel.entities.get('workday_override') if sel else none %}
 
   <div class="k-work">
 
@@ -516,7 +559,7 @@ a.k-room-card:active {
 
         <input type="hidden"
                name="entity_id"
-               value="input_select.{{ cfg.override }}">
+               value="input_select.workday_override">
 
         {% for opt in ov.state.attributes.get('options', []) %}
 
