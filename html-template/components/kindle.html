@@ -413,7 +413,15 @@ a.k-room-card:active {
 {% endif %}
 
 {% set lunar_text = lc.details(yr.value, month, day)|trim %}
-{% set date_text = month ~ '月' ~ day ~ '日 ' ~ weekdays.get(p[0], p[0])|replace('星期', '周') ~ ('·农历' ~ lunar_text if lunar_text else '') %}
+{# 干支纪年：以农历正月初一为换年日，而非立春或元旦 #}
+{% set lunar_year = yr.value %}
+{% if lunar_text and month <= 2 and (lunar_text[:2] in ['冬月', '腊月', '十月'] or lunar_text[:3] in ['闰冬月', '闰腊月', '闰十月']) %}
+  {% set lunar_year = lunar_year - 1 %}
+{% endif %}
+{% set stems = '甲乙丙丁戊己庚辛壬癸' %}
+{% set branches = '子丑寅卯辰巳午未申酉戌亥' %}
+{% set ganzhi = stems[(lunar_year - 4) % 10] ~ branches[(lunar_year - 4) % 12] ~ '年' %}
+{% set date_text = month ~ '月' ~ day ~ '日 ' ~ weekdays.get(p[0], p[0])|replace('星期', '周') ~ ('·' ~ ganzhi ~ lunar_text if lunar_text else '') %}
 <div class="k-date" id="calendar-line" style="font-size:{{ [18, (550 / (date_text|length))|int]|min }}px;">{{ date_text }}</div>
 <script type="text/javascript">
 (function () {
